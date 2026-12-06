@@ -17,7 +17,7 @@ import 'app_blocker.dart';
 import 'global_calendar.dart';
 import 'quiz_page.dart';
 
-const kNvidiaApiKey = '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';
+const kNvidiaApiKey = '';
 const kNvidiaUrl = 'https://integrate.api.nvidia.com/v1/chat/completions';
 const kModel = 'minimaxai/minimax-m3.1-flash';
 
