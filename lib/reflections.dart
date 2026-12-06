@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'main.dart' show kVercelApiUrl;
+import 'main.dart' show kNvidiaUrl, kNvidiaApiKey, kModel;
 
 const _moodIcons = <int, IconData>{
   1: Icons.sentiment_very_dissatisfied,
@@ -203,7 +203,7 @@ class _ReflectionsPageState extends State<ReflectionsPage> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Reflections')),
+      appBar: AppBar(title: const Text('Reflections Journal'), centerTitle: true),
       body: body,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openEditor,
@@ -282,20 +282,32 @@ class _ReflectionEditorPageState extends State<ReflectionEditorPage> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text('How are you feeling?', style: textTheme.titleMedium),
+              Text('How are you feeling today?', style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
-              SegmentedButton<int>(
-                showSelectedIcon: false,
-                segments: [
-                  for (final e in _moodIcons.entries)
-                    ButtonSegment<int>(
-                      value: e.key,
-                      icon: Icon(e.value),
-                      tooltip: 'Mood ${e.key} of 5',
-                    ),
-                ],
-                selected: {_mood},
-                onSelectionChanged: (s) => setState(() => _mood = s.first),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8ECE9), // Soft sage green background vibe
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    for (final e in _moodIcons.entries)
+                      GestureDetector(
+                        onTap: () => setState(() => _mood = e.key),
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: _mood == e.key ? Colors.white : Colors.transparent,
+                            shape: BoxShape.circle,
+                            boxShadow: _mood == e.key ? [const BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 2))] : [],
+                          ),
+                          child: Icon(e.value, size: 32, color: _mood == e.key ? const Color(0xFF4A6B5B) : Colors.grey.shade600),
+                        ),
+                      ),
+                  ],
+                ),
               ),
               const SizedBox(height: 24),
               TextFormField(
@@ -429,14 +441,21 @@ class _ReflectionDetailPageState extends State<ReflectionDetailPage> {
     });
     try {
       final res = await http.post(
-        Uri.parse(kVercelApiUrl),
-        headers: {'Content-Type': 'application/json'},
+        Uri.parse(kNvidiaUrl),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $kNvidiaApiKey',
+        },
         body: jsonEncode({
-          'purpose': 'reflection',
+          'model': kModel,
           'messages': [
+            {
+              'role': 'system',
+              'content': 'You help a high-school student reflect on ONE journal entry they chose to share with you. Write at most 4 short sentences: 1. Restate what they wrote ("You mentioned..."). 2. Ask ONE gentle question. 3. Offer ONE small concrete next step. Never diagnose.',
+            },
             {'role': 'user', 'content': text.toString()},
           ],
-          'temperature': 0.4,
+          'temperature': 0.3,
           'max_tokens': 300,
         }),
       );
@@ -447,10 +466,9 @@ class _ReflectionDetailPageState extends State<ReflectionDetailPage> {
 
       final data = jsonDecode(res.body);
       if (!mounted) return;
-      if (data is Map && data['crisis'] == true) {
-        await showCrisisDialog(context);
-      } else if (data is Map && data['reply'] is String) {
-        setState(() => _aiText = data['reply'] as String);
+      final reply = data['choices'][0]['message']['content'] as String;
+      if (reply.isNotEmpty) {
+        setState(() => _aiText = reply);
       } else {
         _snack(context, 'Empty reply. Try again.');
       }
