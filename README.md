@@ -1,4 +1,7 @@
 # 🪷 Lotusmind
+<p align="center">
+  <img src="logo.jpeg" alt="Logo">
+</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Flutter-%2302569B.svg?style=for-the-badge&logo=Flutter&logoColor=white" alt="Flutter" />
